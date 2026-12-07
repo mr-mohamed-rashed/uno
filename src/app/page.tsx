@@ -2,6 +2,13 @@
 
 import { useState, useEffect, useRef, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
+import {
+  getOrCreateGuestIdentity,
+  generateShortCode,
+  joinCafeRoomChannel,
+  saveCafeInvite,
+  type CafePeer,
+} from '@/lib/cafeRoomSync';
 
 // UNO Card interface
 interface UnoCard {
@@ -189,7 +196,33 @@ const synth = new UnoSynth();
 function UnoGameContent() {
   const searchParams = useSearchParams();
   const lang = searchParams.get('lang') === 'en' ? 'en' : 'ar';
-  const userId = searchParams.get('userId') || 'mock-user-developer-admin';
+  const [identity] = useState(() =>
+    getOrCreateGuestIdentity(
+      searchParams.get('userId'),
+      searchParams.get('username'),
+      searchParams.get('avatar')
+    )
+  );
+  const userId = identity.id;
+  const [roomId] = useState<string>(() => searchParams.get('r') || searchParams.get('roomId') || generateShortCode());
+  const [roomPeers, setRoomPeers] = useState<CafePeer[]>([]);
+  const [inviteCopied, setInviteCopied] = useState(false);
+
+  useEffect(() => {
+    const conn = joinCafeRoomChannel({
+      gameKey: 'uno',
+      roomId,
+      self: {
+        id: identity.id,
+        username: identity.username,
+        avatar: identity.avatar,
+        isHost: searchParams.get('isHost') !== 'false',
+        joinedAt: Date.now(),
+      },
+      onPeersChange: setRoomPeers,
+    });
+    return () => conn.leave();
+  }, [roomId, identity.id]);
 
   // Game Phases: 'init' | 'shuffling' | 'dealing' | 'playing' | 'gameover'
   const [phase, setPhase] = useState<'init' | 'shuffling' | 'dealing' | 'playing' | 'gameover'>('init');
@@ -225,10 +258,10 @@ function UnoGameContent() {
       chooseColor: 'اختر اللون الجديد للبطاقة العشوائية (Wild):',
       gameOverWin: '🎉 مبروك! تخلصت من كل أوراقك وحصلت على +150 عملة 🪙',
       gameOverLoss: '💥 خسارة! لقد أنهى أحد المنافسين أوراقه أولاً. خصم 50 عملة 🪙',
-      youLabel: 'أنت',
-      bot1Name: 'عزت أونو 🤖',
-      bot2Name: 'الملك الملون 🎩',
-      bot3Name: 'سيدة الكروت 🎲'
+      youLabel: identity.username || 'أنت',
+      bot1Name: 'أحمد_المصري',
+      bot2Name: 'سارة_كامل',
+      bot3Name: 'كريم_نجم'
     },
     en: {
       title: '🎰 Royal UNO Room 🎰',
@@ -247,10 +280,10 @@ function UnoGameContent() {
       chooseColor: 'Choose color for Wild card:',
       gameOverWin: '🎉 Jackpot! Discarded all cards! Earned +150 Gold 🪙',
       gameOverLoss: '💥 Failed! A rival discarded all cards first. Penalty -50 Gold 🪙',
-      youLabel: 'You',
-      bot1Name: 'Ezzo UNO 🤖',
-      bot2Name: 'Color King 🎩',
-      bot3Name: 'Card Queen 🎲'
+      youLabel: identity.username || 'You',
+      bot1Name: 'Ahmed_Masry',
+      bot2Name: 'Sara_Kamel',
+      bot3Name: 'Karim_Negm'
     }
   }[lang];
 
@@ -604,10 +637,42 @@ function UnoGameContent() {
       {/* LEFT SIDE: Card Table felt space (3/4 width) */}
       <div className="flex-1 flex flex-col items-center justify-between p-4 relative border-r border-[#191125]">
         
-        {/* Satirical Casino felt style header */}
-        <header className="text-center py-2 border-b border-purple-900/30 w-full z-10 bg-slate-950/40 rounded-xl">
-          <h2 className="text-base font-black text-amber-400 tracking-widest">{t.title}</h2>
-          <p className="text-[9px] text-purple-500 font-mono">{t.subtitle}</p>
+        {/* Satirical Casino felt style header + Live Room Bar */}
+        <header className="py-2 px-3 border-b border-purple-900/30 w-full z-10 bg-slate-950/60 rounded-xl flex items-center justify-between gap-2">
+          <div className="text-right">
+            <h2 className="text-sm sm:text-base font-black text-amber-400 tracking-widest">{t.title}</h2>
+            <p className="text-[9px] text-purple-400 font-mono">
+              {lang === 'ar' ? `غرفة: ${roomId} • متصلين: ${Math.max(1, roomPeers.length)}` : `Room: ${roomId} • Online: ${Math.max(1, roomPeers.length)}`}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={async () => {
+              await saveCafeInvite({
+                code: roomId,
+                gameKey: 'uno',
+                roomName: lang === 'ar' ? `غرفة أونو (${roomId})` : `UNO Room (${roomId})`,
+                hostId: identity.id,
+                hostName: identity.username,
+                hostAvatar: identity.avatar,
+                stake: 50,
+                maxPlayers: 4,
+              });
+              const shareUrl = `${window.location.origin}${window.location.pathname}?r=${encodeURIComponent(roomId)}`;
+              if (window.parent !== window) {
+                window.parent.postMessage({ type: 'SHARE_INVITE', roomId, gameKey: 'uno', hostName: identity.username, hostAvatar: identity.avatar, stake: 50 }, '*');
+                return;
+              }
+              try {
+                await navigator.clipboard.writeText(shareUrl);
+                setInviteCopied(true);
+                setTimeout(() => setInviteCopied(false), 2000);
+              } catch {}
+            }}
+            className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 text-white font-black text-xs cursor-pointer shrink-0"
+          >
+            {inviteCopied ? (lang === 'ar' ? '✅ تم النسخ' : '✅ Copied') : (lang === 'ar' ? '📤 دعوة' : '📤 Invite')}
+          </button>
         </header>
 
         {/* Shuffling Screen animation */}
