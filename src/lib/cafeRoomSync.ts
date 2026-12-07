@@ -16,14 +16,14 @@ export interface CafeBotProfile {
 }
 
 export const REALISTIC_BOT_PROFILES: Array<{ username: string; avatar: string }> = [
-  { username: 'أحمد_المصري', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Ahmed99' },
-  { username: 'سارة_كامل', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Sara77' },
-  { username: 'كريم_نجم', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Karim55' },
-  { username: 'نور_الهدى', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Nour44' },
-  { username: 'يوسف_عادل', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Youssef33' },
-  { username: 'مريم_طارق', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Mariam22' },
-  { username: 'عمر_فارس', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Omar11' },
-  { username: 'ليلى_حسن', avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Laila88' },
+  { username: 'كريم_المنصورة', avatar: '/avatars/avatar_1.jpg' },
+  { username: 'سلطان_الرياض', avatar: '/avatars/avatar_2.jpg' },
+  { username: 'ليان_دبي', avatar: '/avatars/avatar_3.jpg' },
+  { username: 'زياد_إسكندرية', avatar: '/avatars/avatar_4.jpg' },
+  { username: 'نورا_جدة', avatar: '/avatars/avatar_5.jpg' },
+  { username: 'طارق_القاهرة', avatar: '/avatars/avatar_6.jpg' },
+  { username: 'ياسين_الرباط', avatar: '/avatars/avatar_7.jpg' },
+  { username: 'سلمى_الكويت', avatar: '/avatars/avatar_8.jpg' },
 ];
 
 export function pickRealisticBots(count: number, excludeName?: string): CafeBotProfile[] {
